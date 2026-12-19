@@ -71,14 +71,18 @@ export default {
         )
       )
     );
-    ctx.waitUntil(
-      retireUnprovenResourceIncidents(env).catch(error =>
-        console.warn(
-          'Client resource retirement skipped:',
-          error?.message || String(error)
+    // This is a historical telemetry cleanup, not live outage detection.
+    // Reuse the existing hourly maintenance trigger instead of scanning every minute.
+    if (controller?.cron === '47 * * * *') {
+      ctx.waitUntil(
+        retireUnprovenResourceIncidents(env).catch(error =>
+          console.warn(
+            'Client resource retirement skipped:',
+            error?.message || String(error)
+          )
         )
-      )
-    );
+      );
+    }
     return result;
   }
 };

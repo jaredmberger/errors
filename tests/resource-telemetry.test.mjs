@@ -52,3 +52,30 @@ test('existing Zaraz resource incidents are retired without direct endpoint veri
   assert.match(source, /if \(resource && isCloudflareManagedResource\(resource\)\)/);
   assert.match(source, /non-actionable telemetry and has been retired/);
 });
+
+test('resource retirement scans only on the hourly maintenance trigger', async () => {
+  const { default: entry } = await import('../src/error-bus.js');
+  const { default: base } = await import('../src/client-network-observations.js');
+  const original = base.scheduled;
+  let forwarded = 0;
+  let scans = 0;
+  base.scheduled = () => { forwarded++; };
+  const env = {
+    CURATOR_ERROR_RECORDS: {
+      // Existing one-time script migration has already completed.
+      async get() { return { completed: true }; },
+      async list() { scans++; return { keys: [], list_complete: true }; }
+    }
+  };
+  try {
+    for (const cron of ['* * * * *', '* * * * *', '47 * * * *']) {
+      const waits = [];
+      await entry.scheduled({ cron }, env, { waitUntil(promise) { waits.push(promise); } });
+      await Promise.all(waits);
+    }
+    assert.equal(forwarded, 3);
+    assert.equal(scans, 1);
+  } finally {
+    base.scheduled = original;
+  }
+});

@@ -7,6 +7,9 @@ const HEALTH_PREFIX = 'client-health:';
 const VERIFY_URL = 'https://verify.oceanlinercurator.com/api/verify';
 const PUBLIC_SOURCE = 'Ocean Liner Curator';
 const VERIFY_COOLDOWN_MS = 5 * 60 * 1000;
+// The one-minute trigger is reserved for availability monitoring. Independent
+// recovery scans are maintenance, not outage detection, and run every 15 minutes.
+const VERIFY_SCAN_INTERVAL_MINUTES = 15;
 const MAX_PER_PASS = 12;
 const RECOVERED_TTL = 60 * 60 * 24 * 180;
 
@@ -17,7 +20,8 @@ export default {
 
   async scheduled(controller, env, ctx) {
     const result = base.scheduled(controller, env, ctx);
-    if (controller?.cron === '* * * * *') {
+    const scheduledMinute = Math.floor((controller?.scheduledTime ?? Date.now()) / 60000);
+    if (controller?.cron === '* * * * *' && scheduledMinute % VERIFY_SCAN_INTERVAL_MINUTES === 0) {
       ctx.waitUntil(verifyActiveNoise(env).catch(error => console.error('Verification-assisted recovery failed', error)));
     }
     return result;
